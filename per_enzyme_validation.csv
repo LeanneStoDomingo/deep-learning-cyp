@@ -1,0 +1,16 @@
+group,target,mean_ep3_8,sd_across_seeds,last_epoch
+Constant LR (1e-5/1e-3),macro,0.7282,0.0135,0.7051
+Constant LR (1e-5/1e-3),CYP1A2,0.8958,0.0474,0.8484
+Constant LR (1e-5/1e-3),CYP2C9,0.5626,0.0166,0.5418
+Constant LR (1e-5/1e-3),CYP2D6,0.941,0.0105,0.9235
+Constant LR (1e-5/1e-3),CYP3A4,0.5136,0.0116,0.507
+"Constant LR, half (5e-6/5e-4)",macro,0.7268,0.0128,0.7076
+"Constant LR, half (5e-6/5e-4)",CYP1A2,0.8945,0.0551,0.8524
+"Constant LR, half (5e-6/5e-4)",CYP2C9,0.5508,0.0095,0.5613
+"Constant LR, half (5e-6/5e-4)",CYP2D6,0.9544,0.0104,0.911
+"Constant LR, half (5e-6/5e-4)",CYP3A4,0.5077,0.0059,0.5058
+Cosine (1e-5/1e-3),macro,0.6948,0.0109,0.6838
+Cosine (1e-5/1e-3),CYP1A2,0.8912,0.0182,0.9037
+Cosine (1e-5/1e-3),CYP2C9,0.5127,0.0103,0.4955
+Cosine (1e-5/1e-3),CYP2D6,0.8967,0.0122,0.8753
+Cosine (1e-5/1e-3),CYP3A4,0.4785,0.0178,0.4605

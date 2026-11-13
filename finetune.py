@@ -7,7 +7,7 @@ import importlib.metadata
 import json
 from pathlib import Path
 import random
-
+import math 
 import hydra
 from hydra.core.hydra_config import HydraConfig
 import numpy as np
@@ -96,6 +96,16 @@ def train_torch(cfg, train, val, targets, task, data, out):
     train_loader = model.loader(train, targets, batch_size, shuffle=True)
     val_loader = model.loader(val, targets, batch_size)
     optimizer = torch.optim.AdamW(model.param_groups(), weight_decay=cfg.train.weight_decay)
+    steps = cfg.train.epochs * len(train_loader)
+    scheduler = None
+    if cfg.train.get('schedule', 'constant') == 'cosine':
+        warm = max(1, int(cfg.train.get('warmup_frac', 0.05) * steps))
+        def lr_lambda(step):
+            if step < warm:
+                return (step + 1) / warm
+            progress = (step - warm) / max(1, steps - warm)
+            return 0.5 * (1 + math.cos(math.pi * min(progress, 1.0)))
+        scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
     best = float('inf')
     for epoch in range(1, cfg.train.epochs + 1):
         model.train()
@@ -105,6 +115,8 @@ def train_torch(cfg, train, val, targets, task, data, out):
             loss = masked_loss(model(batch).float(), y, task, mean, std)
             if loss is None:
                 continue
+            if cfg.train.l2sp > 0 and hasattr(model, 'l2sp'):
+                loss = loss + cfg.train.l2sp * model.l2sp()
             if not torch.isfinite(loss):
                 raise RuntimeError('Nonfinite training loss')
             optimizer.zero_grad(set_to_none=True)
@@ -112,6 +124,8 @@ def train_torch(cfg, train, val, targets, task, data, out):
             nn.utils.clip_grad_norm_([p for g in optimizer.param_groups for p in g['params']],
                                      cfg.train.grad_clip)
             optimizer.step()
+            if scheduler is not None:
+                scheduler.step()
             n = int(torch.isfinite(y).sum())
             loss_sum += loss.item() * n
             observed += n
@@ -193,6 +207,8 @@ def main(cfg):
     vp = val[['SMILES', 'Molecule_Name']].copy()
     vp[targets] = validation_predictions
     vp.to_csv(out / 'validation_predictions.csv', index=False)
+    if not cfg.get('eval_test', True):
+        return
     # Only now load and evaluate the held-out labelled test split.
     test = pd.read_csv(data / task / 'test.csv')
     if not len(test):

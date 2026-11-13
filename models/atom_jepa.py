@@ -31,6 +31,7 @@ class AtomJEPAModel(nn.Module):
         self.encoder.set_grad_checkpointing(not cfg.freeze_encoder)
         self.encoder.requires_grad_(not cfg.freeze_encoder)
         self.readout = build_readout(readout, self.encoder.embedding_dim, n_targets).to(self.encoder.device)
+        self.w0 = [p.detach().clone() for p in self.encoder.parameters()]
 
     @property
     def device(self):
@@ -57,3 +58,6 @@ class AtomJEPAModel(nn.Module):
 
     def forward(self, batch):
         return self.readout(self.encoder(batch))  # Differentiable forward; do NOT use encoder.embed().
+
+    def l2sp(self):
+        return sum(((p - p0) ** 2).sum() for p, p0 in zip(self.encoder.parameters(), self.w0))
