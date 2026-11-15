@@ -11,6 +11,7 @@ model:
   freeze_encoder: false   # true trains only the readout head
   encoder_lr: 1.0e-5
   readout_lr: 1.0e-3
+  higher_order: false     # true feeds the readout l=0 plus the l=1 and l=2 norms (768 instead of 256)
 
 train:
   epochs: 20

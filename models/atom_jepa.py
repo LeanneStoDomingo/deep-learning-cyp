@@ -30,7 +30,14 @@ class AtomJEPAModel(nn.Module):
                                                 precision=cfg.precision, cuequivariance=False)
         self.encoder.set_grad_checkpointing(not cfg.freeze_encoder)
         self.encoder.requires_grad_(not cfg.freeze_encoder)
-        self.readout = build_readout(readout, self.encoder.embedding_dim, n_targets).to(self.encoder.device)
+
+        # Adjust readout input dimension based on whether higher-order features are used
+        if cfg.higher_order:
+            in_dim = self.encoder.embedding_dim * (self.encoder.lmax + 1) # for l=0,1,2,...,lmax
+        else:
+            in_dim = self.encoder.embedding_dim # default is 256 for l=0 scalars only
+        
+        self.readout = build_readout(readout, in_dim, n_targets).to(self.encoder.device)
 
     @property
     def device(self):
@@ -56,4 +63,10 @@ class AtomJEPAModel(nn.Module):
         return groups
 
     def forward(self, batch):
-        return self.readout(self.encoder(batch))  # Differentiable forward; do NOT use encoder.embed().
+        # Differentiable forward; do NOT use encoder.embed().
+        # Original readout: only the l=0 scalars are used
+        if not self.cfg.higher_order: 
+            return self.readout(self.encoder(batch))                  # [B, 256]
+        # Higher-order readout
+        x = self.encoder(batch, degrees='all', invariant=True)         # [B, lmax+1, 256] 
+        return self.readout(x.flatten(1))                             # [B, (lmax+1)*256]
