@@ -63,6 +63,35 @@ def embed(model, smiles: list, batch_size: int):
     return out, failed
 
 
+def load_model(revision, device):
+    """Mol-JEPA, built on a real device and then loaded from its checkpoint."""
+    # The README's AutoModel.from_pretrained crashes on transformers 5, which
+    # always builds the model on the meta device. EppsPulley.__init__ (the SIGReg
+    # regulariser, unused at inference) then multiplies a meta tensor by a CPU one.
+    # Calling the class directly builds on a real device; the weights are loaded after.
+    from huggingface_hub import hf_hub_download  # pyright: ignore[reportMissingImports]
+    from safetensors.torch import load_file      # pyright: ignore[reportMissingImports]
+    from transformers import AutoConfig  # pyright: ignore[reportMissingImports]
+    from transformers.dynamic_module_utils import get_class_from_dynamic_module  # pyright: ignore[reportMissingImports]
+
+    config = AutoConfig.from_pretrained(MOLJEPA_REPO, revision=revision, trust_remote_code=True)
+    # AutoModel.from_config takes no revision, so it fetched modeling_moljepa.py
+    # from main. Resolve the class at the pinned commit, so code and weights match.
+    model_class = get_class_from_dynamic_module(config.auto_map["AutoModel"], MOLJEPA_REPO,
+                                                revision=revision)
+    model = model_class(config)
+    state = load_file(hf_hub_download(MOLJEPA_REPO, "model.safetensors", revision=revision))
+    missing, unexpected = model.load_state_dict(state, strict=False)
+    # Missing buffers are fine (from_config computed them); a missing weight would mean
+    # embedding with a partly random encoder, which must never pass silently.
+    bad = [k for k in missing if k in dict(model.named_parameters())]
+    if bad:
+        raise RuntimeError(f"checkpoint is missing {len(bad)} parameters, e.g. {bad[:3]}")
+    print(f"[moljepa] loaded: {len(missing)} missing buffers, {len(unexpected)} unexpected keys",
+          flush=True)
+    return model.eval().to(device)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     # This repo has one dataset
@@ -88,9 +117,7 @@ def main():
     print(f"[moljepa] {len(smiles)} molecules, {len(cache)} cached, {len(todo)} to embed "
           f"on {device} -> {path}", flush=True)
     if todo:
-        from transformers import AutoModel  # pyright: ignore[reportMissingImports] -- separate Mol-JEPA environment
-        model = AutoModel.from_pretrained(MOLJEPA_REPO, revision=args.revision,
-                                          trust_remote_code=True).eval().to(device)
+        model = load_model(args.revision, device)
         new, failed = embed(model, todo, args.batch_size)
         cache.update(new)
         os.makedirs(cache_dir, exist_ok=True)
