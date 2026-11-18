@@ -1,0 +1,14 @@
+# @package _global_
+model:
+  name: mol_jepa
+  type: mol_jepa
+  output: cls             # cls (512) | modalities (12 x 512 = 6144)
+  revision: 4c912b450175f31b5ba913a5dc921c03b27b985a
+  scaling: none           # none | quantile, fitted on train only
+  readout_lr: 1.0e-3
+
+train:
+  epochs: 100
+  batch_size: 64
+  weight_decay: 1.0e-2
+  grad_clip: 10.0
