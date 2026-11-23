@@ -14,6 +14,9 @@ model:
 
 train:
   epochs: 20
+  schedule: constant      # constant | cosine
+  warmup_frac: 0.05       # fraction of steps for a linear LR warm-up (cosine only)
   batch_size: 8
   weight_decay: 1.0e-4
   grad_clip: 1.0
+  l2sp: 0.0             # L2-SP strength (pull encoder toward pretrained weights); 0 = off
