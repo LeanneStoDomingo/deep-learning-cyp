@@ -8,3 +8,5 @@ outputs/*
 !outputs/.gitkeep
 val_curves.png
 per_enzyme_validation.csv
+
+.vscode/
