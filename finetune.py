@@ -115,7 +115,7 @@ def train_torch(cfg, train, val, targets, task, data, out):
             loss = masked_loss(model(batch).float(), y, task, mean, std)
             if loss is None:
                 continue
-            if cfg.train.l2sp > 0 and hasattr(model, 'l2sp'):
+            if cfg.train.get('l2sp', 0) > 0 and hasattr(model, 'l2sp'):
                 loss = loss + cfg.train.l2sp * model.l2sp()
             if not torch.isfinite(loss):
                 raise RuntimeError('Nonfinite training loss')
