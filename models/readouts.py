@@ -17,10 +17,19 @@ class LinearReadout(nn.Module):
 class MLPReadout(nn.Module):
     """num_layers Linear layers (including the output layer) with ReLU and dropout."""
 
-    def __init__(self, in_dim, n_targets, hidden_dim=512, num_layers=3, dropout=0.1):
+    def __init__(self, in_dim, n_targets, hidden_dim=512, num_layers=3, dropout=0.1,
+                 input_norm='none'):
         super().__init__()
         dims = [in_dim] + [hidden_dim] * (num_layers - 1)
-        layers = []
+        # Optional normalisation of the pooled features before the first layer.
+        if input_norm == 'batch':
+            layers = [nn.BatchNorm1d(in_dim)]
+        elif input_norm == 'layer':
+            layers = [nn.LayerNorm(in_dim)]
+        elif input_norm == 'none':
+            layers = []
+        else:
+            raise ValueError(f'Unknown input_norm {input_norm!r}')
         for a, b in zip(dims[:-1], dims[1:]):
             layers += [nn.Linear(a, b), nn.ReLU(), nn.Dropout(dropout)]
         self.mlp = nn.Sequential(*layers, nn.Linear(dims[-1], n_targets))
